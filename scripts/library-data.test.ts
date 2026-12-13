@@ -4,6 +4,7 @@ import {
 	buildTagGraph,
 	layoutTagGraph,
 	dateParts,
+	recommendationNote,
 	selectRecommendations,
 	yearStatistics,
 	type LibraryPost,
@@ -137,6 +138,19 @@ test("推荐按指定顺序，扩展名兼容，诊断重复、草稿、无效�
 	);
 	assert.equal(result.diagnostics.length, 4);
 	assert.deepEqual(selectRecommendations(posts, []).selected, []);
+});
+
+test("推荐纸笺读取当前摘要，只有显式填写的荐语覆盖摘要", () => {
+	const creative = { kind: "creative" } as const;
+	for (const text of ["原文手记", "修订后的手记"]) {
+		assert.deepEqual(recommendationNote(text, creative), { label: "创作手记", text });
+	}
+	assert.deepEqual(recommendationNote(undefined, { kind: "curator", text: "我的推荐" }),
+		{ label: "馆主荐语", text: "我的推荐" });
+	assert.deepEqual(recommendationNote("文章摘要"), { text: "文章摘要" });
+	assert.deepEqual(recommendationNote("文章摘要", { kind: "curator", text: " " }), { text: "文章摘要" });
+	assert.equal(recommendationNote(" ", creative), undefined);
+	assert.equal(recommendationNote(undefined), undefined);
 });
 
 test("按网站时区处理跨年、月份与闰年进度，而不是设备时区", () => {

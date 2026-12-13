@@ -1,3 +1,5 @@
+import type { ReadingNote } from "../types/libraryConfig";
+
 const normalizePostId = (id: string) =>
 	id.trim().replace(/\.(md|mdx|markdown)$/i, "");
 
@@ -102,6 +104,18 @@ export function selectRecommendations<T extends LibraryPost>(
 		selected.push(post);
 	}
 	return { selected, diagnostics };
+}
+
+export function recommendationNote(
+	description: string | undefined,
+	note?: ReadingNote,
+): { label?: string; text: string } | undefined {
+	if (note?.kind === "curator" && note.text.trim()) {
+		return { label: "馆主荐语", text: note.text.trim() };
+	}
+	const text = description?.trim();
+	if (!text) return;
+	return note?.kind === "creative" ? { label: "创作手记", text } : { text };
 }
 
 export interface TagGraphData {

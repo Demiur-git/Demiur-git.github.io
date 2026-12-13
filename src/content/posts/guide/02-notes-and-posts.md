@@ -20,11 +20,17 @@ draft: false
 
 ```ts
 export const libraryConfig = {
-  recommendedPostIds: ["guide/01-tour", "guide/02-notes-and-posts"],
+  recommendedPostIds: ["novel/heavy_rain", "novel/grave"],
+  readingNotes: {
+    "novel/heavy_rain": { kind: "creative" },
+    "novel/grave": { kind: "creative" },
+  },
 };
 ```
 
-这是填写方式示例，当前推荐清单仍为空。顺序就是展示顺序；不存在、重复或草稿标识会在构建时给出诊断，不会作为推荐展示。
+上面是当前两张纸笺的配置。调整 `recommendedPostIds` 的顺序就会调整展示顺序。构建时会提示无效、重复、草稿或超额条目。
+
+`readingNotes` 按同一文章标识填写，可省略。用 `{ kind: "creative" }` 时，纸笺会在「创作手记」下引用文章的 `description`，修改原文摘要就会同步更新。想单独写推荐理由，可以改用 `{ kind: "curator", text: "你的推荐理由" }`，显示为「馆主荐语」。省略某篇的设置或留空荐语时，纸笺直接展示文章摘要。摘要也为空时，仅保留标题和分类。
 
 [文章列表](/library/posts/)沿用卡片、布局切换和分页，置顶文章优先；[归档](/archive/)不受置顶影响，按发表日期倒序分成年份与月份，并统计总文章数、今年文章数和年进度。年进度按网站时区在访问时计算。
 
