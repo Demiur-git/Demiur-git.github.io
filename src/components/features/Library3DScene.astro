@@ -33,7 +33,13 @@ const targets=LIBRARY_TARGETS.filter(t=>!t.pageKey||siteConfig.pages[t.pageKey])
 		</details>
 		<div class="library3d-joystick" data-library-joystick role="group" aria-label="行走摇杆"><span data-library-knob></span></div>
 		<button type="button" class="library3d-run" data-library-run aria-pressed="false">按住奔跑</button>
-		<nav class="library3d-interaction" data-library-interaction aria-label="附近的功能物件" hidden>{targets.map(target=><a href={url(target.path)} data-library-item={target.id} hidden><span class="library3d-desktop-key">E · </span>{target.name}</a>)}</nav>
+		<div class="library3d-interaction" data-library-interaction role="group" aria-label="附近的功能物件" hidden>
+			{targets.map(target => (
+				<button type="button" data-library-path={url(target.path)} data-library-item={target.id} aria-haspopup="dialog" hidden>
+					<span class="library3d-desktop-key">E · </span>{target.name}
+				</button>
+			))}
+		</div>
 		<aside class="library3d-reminder" data-library-reminder role="status" aria-live="polite" hidden><span>绫</span><p>嘘……图书馆里最好不要跑闹，慢一点好吗？</p></aside>
 		<div class="library3d-loading" role="status">正在准备线稿空间……</div>
 		<section class="library3d-error" role="alert" hidden>

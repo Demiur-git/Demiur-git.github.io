@@ -2,6 +2,8 @@ import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
@@ -10,6 +12,7 @@ export class LibrarySolidRender {
 	private composer?: EffectComposer;
 	private ao?: SSAOPass;
 	private output?: OutputPass;
+	private antialias?: ShaderPass;
 	private renderPass?: RenderPass;
 	private environment: T.WebGLRenderTarget;
 	constructor(
@@ -47,13 +50,20 @@ export class LibrarySolidRender {
 					"gl_FragColor = vec4( vec3( 1.0 - occlusion * 0.25 ), 1.0 );",
 				);
 			this.output = new OutputPass();
+			this.antialias = new ShaderPass(FXAAShader);
 			this.composer.addPass(this.renderPass);
 			this.composer.addPass(this.ao);
 			this.composer.addPass(this.output);
+			this.composer.addPass(this.antialias);
 		}
 		if (this.composer) {
-			this.composer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), 1.5));
+			const ratio = Math.min(this.renderer.getPixelRatio(), 1.5);
+			this.composer.setPixelRatio(ratio);
 			this.composer.setSize(width, height);
+			this.antialias?.uniforms.resolution.value.set(
+				1 / (width * ratio),
+				1 / (height * ratio),
+			);
 		}
 	}
 	render(): void {
@@ -66,10 +76,12 @@ export class LibrarySolidRender {
 		this.ao?.ssaoMaterial.dispose();
 		this.ao?.dispose();
 		this.output?.dispose();
+		this.antialias?.dispose();
 		this.renderPass?.dispose();
 		this.composer?.dispose();
 		this.ao = undefined;
 		this.output = undefined;
+		this.antialias = undefined;
 		this.renderPass = undefined;
 		this.composer = undefined;
 	}

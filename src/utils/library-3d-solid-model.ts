@@ -1,4 +1,5 @@
 import * as T from "three";
+import { forestHorizon, wovenRunner } from "./library-3d-decoration";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
 	AISLE_SHELVES,
@@ -53,7 +54,7 @@ export function createSolidLibraryModel(
 	const microDetails: T.InstancedMesh[] = [];
 	const bookSpineMeshes: T.InstancedMesh[] = [];
 	const lampPoints: T.Vector3[] = [];
-	const lampGlow: T.MeshStandardMaterial[] = [];
+
 	let frame: FloorBox = { x: 0, z: 0, width: 0, depth: 0 };
 	let seed = 61703;
 	const random = () => {
@@ -148,7 +149,7 @@ export function createSolidLibraryModel(
 		metalness: 0.65,
 		roughness: 0.5,
 	});
-	const green = material({ color: 0x285744, roughness: 0.28, metalness: 0.12 });
+
 	const ivory = material({ color: 0xe7dfc8, roughness: 0.8 });
 	const paper = material({ color: 0xe4d9bf, roughness: 0.97 });
 	const pageEdges = material({ color: 0xc7b99c, roughness: 1 });
@@ -176,12 +177,29 @@ export function createSolidLibraryModel(
 		depthWrite: false,
 		side: T.DoubleSide,
 	});
+	const horizon = forestHorizon();
+	const weave = wovenRunner();
+	const runner = material({
+		color: weave ? 0xffffff : 0x753b32,
+		roughness: 0.98,
+	});
+	runner.map = weave;
 	const sky = material({
-		color: 0xbad3d5,
-		emissive: 0xbad3d5,
-		emissiveIntensity: 0.5,
-		roughness: 1,
+		color: 0x000000,
+		emissive: 0xfff6e5,
 		side: T.DoubleSide,
+	});
+	sky.emissiveMap = horizon;
+	const enamel = material({
+		color: 0x126342,
+		roughness: 0.24,
+		emissive: 0x064228,
+	});
+	const leather = material({ color: 0x344934, roughness: 0.83 });
+	const bronze = material({
+		color: 0x81502a,
+		metalness: 0.62,
+		roughness: 0.41,
 	});
 	const bulb = material({
 		color: 0xffecc0,
@@ -189,7 +207,7 @@ export function createSolidLibraryModel(
 		emissiveIntensity: 1.4,
 		roughness: 0.45,
 	});
-	lampGlow.push(bulb);
+
 	const bookColors = [
 		0x556350, 0x674847, 0x3f535b, 0x8f775c, 0x6c6453, 0x484548, 0x76806b,
 		0x8d694c,
@@ -205,10 +223,20 @@ export function createSolidLibraryModel(
 		return result;
 	}
 	const cube = shape("cube", () => new T.BoxGeometry(1, 1, 1));
-	const bookSpineGeometry = shape(
-		"book-spine",
-		() => new RoundedBoxGeometry(1, 1, 1, 1, 0.025),
-	);
+	// Only the fore-edge of the spine is curved. Share a six-sided profile across the stacks.
+	const bookSpineGeometry = shape("book-spine", () => {
+		const section = new T.Shape();
+		section.moveTo(-0.5, 0.5);
+		section.lineTo(-0.5, -0.15);
+		section.lineTo(-0.42, -0.5);
+		section.lineTo(0.42, -0.5);
+		section.lineTo(0.5, -0.15);
+		section.lineTo(0.5, 0.5);
+		section.closePath();
+		return new T.ExtrudeGeometry(section, { depth: 1, bevelEnabled: false })
+			.translate(0, 0, -0.5)
+			.rotateX(Math.PI / 2);
+	});
 	const rounded = shape(
 		"rounded",
 		() => new RoundedBoxGeometry(1, 1, 1, 1, 0.035),
@@ -397,8 +425,18 @@ export function createSolidLibraryModel(
 		});
 		instance(g, floor, x, y, z, [1, 1, 1]);
 	};
-	floorBox(0, -0.17, 0, 20.6, 0.3, 28.6);
-	floorBox(0, -0.17, 23.75, 19.5, 0.3, 19.5);
+	floorBox(0, -0.15, 0, 20.6, 0.3, 28.6);
+	floorBox(0, -0.15, 23.9, 19.5, 0.3, 19.2);
+	const carpet = shape("runner", () => new T.PlaneGeometry(1.86, 22.32));
+	instance(
+		carpet,
+		runner,
+		0,
+		0.009,
+		-0.4,
+		[1, 1, 1],
+		new T.Euler(-Math.PI / 2, 0, 0),
+	);
 	for (const f of FLOOR_SLABS)
 		floorBox(
 			f.x,
@@ -418,10 +456,25 @@ export function createSolidLibraryModel(
 	box(0, 7.88, 23.75, 19.5, 0.16, 19.5, plaster, false);
 	for (const x of [-5.6, 5.6])
 		box(x, UPPER - 0.14, 23.75, 8.2, 0.12, 19.5, plaster, false);
-	for (const z of [-9, -2, 5, 12]) {
-		box(0, 7.7, z, 19.6, 0.3, 0.3, trim);
-		box(0, 7.52, z, 19.6, 0.04, 0.42, wood);
+	// Recessed timber coffers with paired mouldings.
+	for (const x of [-9.48, -6.3, -2.1, 2.1, 6.3, 9.48]) {
+		box(x, 7.89, 0, 0.18, 0.24, 27.7, wood, false);
+		box(x, 7.78, 0, 0.29, 0.065, 27.7, trim, false);
 	}
+	for (const z of [-13.47, -8, -2.5, 3, 8.5, 13.55]) {
+		box(0, 7.76, z, 19.6, 0.49, 0.27, trim, false);
+		box(0, 7.54, z, 19.6, 0.085, 0.4, wood, false);
+		box(0, 7.48, z, 19.6, 0.04, 0.21, trim, false);
+		box(-9.63, 4.4, z, 0.32, 6.4, 0.34, wood, false);
+		for (const y of [1.37, 7.25, 7.43])
+			box(-9.59, y, z, 0.44, 0.13, 0.52, trim);
+	}
+	// One distant horizon supplies parallax across all five windows.
+	const landscape = shape(
+		"landscape",
+		() => new T.CylinderGeometry(26, 26, 94, 64, 1, true, Math.PI, Math.PI),
+	);
+	instance(landscape, sky, -10.22, 0, 0, [1, 1, 1], undefined, false, false);
 	// A single perforated wall, with actual arched holes. Boundary collision stays solid.
 	const outsideWall = new T.Shape();
 	outsideWall.moveTo(-14, 0);
@@ -458,10 +511,10 @@ export function createSolidLibraryModel(
 		pane.rotation.y = -Math.PI / 2;
 		pane.position.x = -10;
 		root.add(pane);
-		const outside = new T.Mesh(paneGeometry, sky);
-		outside.rotation.y = -Math.PI / 2;
-		outside.position.x = -10.22;
-		root.add(outside);
+		for (const dz of [-1.14, 1.14])
+			box(-9.78, 2.9, z + dz, 0.095, 3.2, 0.049, trim, false);
+		for (const y of [2.22, 3.86])
+			box(-9.78, y, z, 0.095, 0.046, 4.56, trim, false);
 		for (const dz of [-2.3, 0, 2.3])
 			rod(
 				new T.Vector3(-9.7, 1.3, z + dz),
@@ -489,28 +542,127 @@ export function createSolidLibraryModel(
 			[1, 1, 1],
 			new T.Euler(0, -Math.PI / 2, 0),
 		);
-		for (const angle of [Math.PI / 4, (Math.PI * 3) / 4])
-			rod(
-				new T.Vector3(-9.7, 4.5, z),
-				new T.Vector3(
-					-9.7,
-					4.5 + Math.sin(angle) * 2.27,
-					z + Math.cos(angle) * 2.27,
-				),
-				0.025,
-				trim,
+		for (const radius of [0.62, 2.14, 2.43])
+			instance(
+				arc,
+				radius === 2.43 ? wood : brass,
+				-9.69,
+				4.5,
+				z,
+				[radius / 2.3, radius / 2.3, 1],
+				new T.Euler(0, -Math.PI / 2, 0),
 			);
+		for (let i = 1; i < 10; i++) {
+			if (i === 5) continue;
+			const angle = (i * Math.PI) / 10;
+			const onArch = (r: number) =>
+				new T.Vector3(-9.7, 4.5 + Math.sin(angle) * r, z + Math.cos(angle) * r);
+			rod(onArch(0.62), onArch(2.27), 0.025, trim);
+		}
 		box(-9.55, 1.21, z, 0.75, 0.14, 4.94, wood);
 	}
 	box(-9.78, 0.61, 0, 0.22, 1.2, 28, wood, false);
 	box(-9.65, 0.1, 0, 0.16, 0.18, 28, trim);
-	for (const x of [-1.1, 1.1]) {
-		box(x, 1.65, -13.7, 2.12, 3.3, 0.12, trim);
-		box(x, 1.75, -13.6, 1.87, 2.84, 0.055, wood);
+	// Framed panel doors and a brass dial terminate the view from the gallery.
+	for (const side of [-1, 1]) {
+		const x = side * 1.1;
+		box(x, 1.65, -13.7, 2.18, 3.3, 0.12, wood, false);
+		for (const [y, h] of [
+			[0.69, 0.91],
+			[2.3, 1.85],
+		]) {
+			box(x, y, -13.612, 1.79, h, 0.064, trim, false);
+			box(x, y, -13.576, 1.64, h - 0.15, 0.056, wood);
+			for (const sign of [-1, 1]) {
+				box(x + sign * 0.85, y, -13.56, 0.014, h - 0.086, 0.016, bronze, false);
+				box(
+					x,
+					y + sign * (h / 2 - 0.043),
+					-13.56,
+					1.7,
+					0.014,
+					0.016,
+					bronze,
+					false,
+				);
+			}
+		}
+		box(side * 0.17, 1.28, -13.53, 0.124, 0.46, 0.035, bronze);
+		ball(side * 0.17, 1.35, -13.44, 0.062);
+		box(side * 2.32, 1.77, -13.58, 0.28, 3.54, 0.3, trim, false);
+		for (const y of [0.21, 3.39])
+			box(side * 2.32, y, -13.51, 0.4, 0.24, 0.39, wood);
 	}
-	for (const x of [-2.26, 0, 2.26]) box(x, 1.7, -13.52, 0.11, 3.5, 0.12, brass);
-	for (const x of [-0.14, 0.14]) ball(x, 1.35, -13.48, 0.07);
-
+	box(0, 3.59, -13.53, 5.04, 0.24, 0.4, trim);
+	box(0, 3.75, -13.51, 5.27, 0.1, 0.49, wood);
+	const face = new T.Euler(Math.PI / 2, 0, 0);
+	for (const [radius, z, mat] of [
+		[0.999, -13.65, trim],
+		[0.9, -13.56, brass],
+		[0.835, -13.49, ivory],
+	] as const)
+		instance(cylinder, mat, 0, 5.32, z, [radius, 0.116, radius], face);
+	for (let i = 0; i < 60; i++) {
+		const a = (i * Math.PI) / 30;
+		const major = i % 5 === 0;
+		box(
+			Math.sin(a) * 0.71,
+			5.32 + Math.cos(a) * 0.71,
+			-13.42,
+			major ? 0.045 : 0.014,
+			major ? 0.158 : 0.049,
+			0.014,
+			darkMetal,
+			false,
+			new T.Euler(0, 0, -a),
+		);
+	}
+	for (const [dx, dy] of [
+		[-0.34, 0.22],
+		[0.5, 0.36],
+	])
+		rod(
+			new T.Vector3(0, 5.32, -13.39),
+			new T.Vector3(dx, 5.32 + dy, -13.39),
+			0.026,
+			darkMetal,
+		);
+	ball(0, 5.32, -13.35, 0.055);
+	for (const x of [-7.92, -4.69, 4.69, 7.92]) {
+		box(x, 4.57, -13.66, 0.22, 6.65, 0.23, wood, false);
+		for (const y of [1.44, 7.3, 7.55])
+			box(x, y, -13.61, 0.38, 0.15, 0.35, trim);
+	}
+	for (const x of [-6.3, 6.3]) {
+		box(x, 4.34, -13.695, 1.45, 4.49, 0.06, leather, false);
+		for (const y of [2.15, 6.54])
+			rod(
+				new T.Vector3(x - 0.86, y, -13.63),
+				new T.Vector3(x + 0.86, y, -13.63),
+				0.042,
+				brass,
+			);
+		for (const s of [-1, 1])
+			box(x + s * 0.634, 4.34, -13.65, 0.022, 4.28, 0.019, brass, false);
+		for (const size of [0.54, 0.41])
+			for (let i = 0; i < 4; i++) {
+				const a = (i * Math.PI) / 2;
+				rod(
+					new T.Vector3(
+						x + size * Math.cos(a),
+						4.6 + size * Math.sin(a),
+						-13.63,
+					),
+					new T.Vector3(
+						x - size * Math.sin(a),
+						4.6 + size * Math.cos(a),
+						-13.63,
+					),
+					0.017,
+					brass,
+				);
+			}
+	}
 	function book(
 		x: number,
 		bottom: number,
@@ -544,31 +696,40 @@ export function createSolidLibraryModel(
 			[w + 0.006, h, 0.016],
 			r,
 		);
-		for (const y of [bottom + h * 0.13, bottom + h * 0.83])
+		const style = Math.floor(random() * 4);
+		const bands =
+			style === 0
+				? [0.09, 0.14, 0.86, 0.91]
+				: style === 1
+					? [0.18, 0.77]
+					: [0.1, 0.89];
+		const spineMark = (
+			t: number,
+			width: number,
+			height: number,
+			mat: T.MeshStandardMaterial,
+		) => {
+			const offset = h * (t - 0.5);
 			box(
-				x,
-				y,
+				x - offset * Math.sin(lean),
+				bottom + h / 2 + offset * Math.cos(lean),
 				z - d / 2 - 0.01,
-				w * 0.85,
-				0.009,
+				w * width,
+				height,
 				0.004,
-				brass,
+				mat,
 				false,
 				r,
 				true,
 			);
-		box(
-			x,
-			bottom + h * 0.59,
-			z - d / 2 - 0.012,
-			w * 0.42,
-			h * 0.2,
-			0.004,
-			pageEdges,
-			false,
-			r,
-			true,
-		);
+		};
+		for (const t of bands) spineMark(t, 0.9, 0.008, brass);
+		if (style === 1) spineMark(0.66, 0.74, h * 0.116, pageEdges);
+		else if (style !== 3) {
+			for (let i = 0; i < 3; i++)
+				spineMark(0.71 - i * 0.043, 0.66 - i * 0.11, 0.008, brass);
+			spineMark(0.29, 0.35, 0.015, bronze);
+		}
 	}
 	function bookshelf(
 		f: FloorBox,
@@ -585,6 +746,18 @@ export function createSolidLibraryModel(
 			box(0, height - 0.12, -depth / 2, width + 0.08, 0.035, 0.075, brass);
 			for (let i = 0; i <= bays; i++) {
 				const x = -width / 2 + (i * width) / bays;
+				for (const y of [0.23, height - 0.25])
+					box(x, y, -depth / 2 - 0.036, 0.197, 0.145, 0.106, wood);
+				box(
+					x,
+					height / 2,
+					-depth / 2 - 0.046,
+					0.035,
+					height - 0.65,
+					0.012,
+					bronze,
+					false,
+				);
 				box(x, height / 2, 0, 0.12, height, depth, wood);
 				box(
 					x,
@@ -648,13 +821,75 @@ export function createSolidLibraryModel(
 				5,
 			);
 
+	for (const f of AISLE_SHELVES) {
+		for (const end of [-1, 1]) {
+			const z = f.z + end * (f.depth / 2 + 0.068);
+			for (const y of [1.14, 3.27]) {
+				box(f.x, y, z, 0.692, 1.97, 0.036, wood, false);
+				box(f.x, y, z + end * 0.024, 0.57, 1.82, 0.022, trim, false);
+				for (const s of [-1, 1])
+					box(
+						f.x + s * 0.242,
+						y,
+						z + end * 0.04,
+						0.013,
+						1.714,
+						0.014,
+						bronze,
+						false,
+					);
+				for (const s of [-1, 1])
+					box(
+						f.x,
+						y + s * 0.855,
+						z + end * 0.04,
+						0.49,
+						0.014,
+						0.014,
+						bronze,
+						false,
+					);
+			}
+			box(f.x, 1.64, z + end * 0.052, 0.382, 0.171, 0.03, brass);
+			box(f.x, 1.64, z + end * 0.07, 0.322, 0.116, 0.01, ivory, false);
+		}
+	}
 	function desk(w: number, d: number, height: number) {
-		box(0, height - 0.06, 0, w, 0.12, d);
-		box(0, height - 0.018, 0, w + 0.045, 0.04, d + 0.045, trim);
+		box(0, height - 0.06, 0, w, 0.12, d, wood, false);
+		box(0, height - 0.018, 0, w + 0.045, 0.04, d + 0.045, wood);
+		box(0, height - 0.102, 0, w + 0.02, 0.02, d + 0.02, bronze, false);
 		for (const x of [-w / 2 + 0.16, w / 2 - 0.16])
 			for (const z of [-d / 2 + 0.14, d / 2 - 0.14]) {
-				box(x, (height - 0.12) / 2, z, 0.12, height - 0.12, 0.12);
-				box(x, 0.12, z, 0.13, 0.065, 0.13, trim);
+				const legHeight = height - 0.12;
+				const leg = shape(
+					"desk-leg",
+					() =>
+						new T.LatheGeometry(
+							[
+								[0.063, 0],
+								[0.07, 0.07],
+								[0.055, 0.104],
+								[0.05, 0.16],
+								[0.04, 0.24],
+								[0.056, 0.56],
+								[0.071, 0.635],
+								[0.064, 0.69],
+								[0.055, 0.71],
+								[0.064, 0.79],
+								[0.064, 1],
+							].map(([r, t]) => new T.Vector2(r, t)),
+							12,
+						),
+				);
+				instance(leg, wood, x, 0, z, [1, legHeight, 1]);
+				instance(
+					cylinder,
+					brass,
+					x,
+					0.105 * legHeight,
+					z,
+					[0.062, 0.017, 0.062],
+				);
 			}
 		for (const z of [-d / 2 + 0.14, d / 2 - 0.14])
 			box(0, height - 0.21, z, w - 0.27, 0.19, 0.08, trim);
@@ -664,151 +899,309 @@ export function createSolidLibraryModel(
 	function chair() {
 		box(0, 0.46, 0, 0.58, 0.095, 0.57);
 		box(0, 0.515, -0.012, 0.5, 0.065, 0.47, fabric);
-		for (const x of [-0.23, 0.23])
+		for (const x of [-0.23, 0.23]) {
 			for (const z of [-0.22, 0.22]) {
-				box(x, 0.215, z, 0.065, 0.43, 0.065);
-				box(x, 0.2, 0, 0.025, 0.04, 0.46, trim);
+				box(x, 0.215, z, 0.058, 0.43, 0.058);
+				instance(cylinder, bronze, x, 0.035, z, [0.042, 0.07, 0.042]);
 			}
-		for (const x of [-0.23, 0.23]) box(x, 0.84, 0.24, 0.066, 0.76, 0.066);
-		for (const y of [0.68, 0.88, 1.08]) box(0, y, 0.25, 0.48, 0.1, 0.07);
+			box(x, 0.2, 0, 0.025, 0.04, 0.46, trim);
+			box(
+				x,
+				0.788,
+				0.246,
+				0.055,
+				0.694,
+				0.06,
+				wood,
+				true,
+				new T.Euler(0.075, 0, 0),
+			);
+			ball(x, 1.135, 0.273, 0.04, bronze);
+		}
+		box(0, 0.63, 0.233, 0.47, 0.067, 0.048, trim);
+		for (let i = -2; i <= 2; i++) {
+			const x = i * 0.074;
+			rod(
+				new T.Vector3(x, 0.64, 0.23),
+				new T.Vector3(x, 1.05, 0.265),
+				0.015,
+				wood,
+			);
+			instance(cylinder, brass, x, 0.935, 0.256, [0.018, 0.027, 0.018]);
+		}
+		box(0, 1.057, 0.268, 0.515, 0.115, 0.072, wood);
+		box(0, 1.054, 0.306, 0.405, 0.013, 0.007, bronze, false);
 	}
 	function lamp(x: number, y: number, z: number) {
+		// A banker's lamp with a pivoting barrel shade, glazed inside and out.
 		lathe(
 			"lamp-base",
 			[
 				[0, 0],
-				[0.31, 0],
-				[0.34, 0.025],
-				[0.32, 0.07],
-				[0.2, 0.11],
-				[0.06, 0.13],
+				[0.18, 0],
+				[0.195, 0.013],
+				[0.19, 0.029],
+				[0.165, 0.036],
+				[0.16, 0.052],
+				[0.113, 0.065],
+				[0.066, 0.09],
+				[0.05, 0.115],
+				[0.031, 0.128],
+				[0.031, 0.31],
+				[0.042, 0.32],
+				[0.04, 0.34],
+				[0.022, 0.352],
+				[0, 0.352],
 			],
 			x,
 			y,
 			z,
-			brass,
+			bronze,
 		);
-		rod(new T.Vector3(x, y + 0.12, z), new T.Vector3(x, y + 0.81, z), 0.024);
-		ball(x, y + 0.77, z, 0.046);
-		// Curved shell with a separate ivory inner surface, not an opaque hemisphere.
-		lathe(
-			"shade-outer",
-			[
-				[0.03, 0.35],
-				[0.19, 0.33],
-				[0.36, 0.23],
-				[0.47, 0.09],
-				[0.49, 0.015],
-				[0.48, 0],
-			].reverse(),
-			x,
-			y + 0.8,
-			z,
-			green,
-		);
-		lathe(
-			"shade-inner",
-			[
-				[0.455, 0.02],
-				[0.44, 0.095],
-				[0.335, 0.23],
-				[0.17, 0.31],
-				[0.04, 0.315],
-			].reverse(),
-			x,
-			y + 0.8,
-			z,
-			ivory,
-		);
-		const rim = shape(
-			"shade-rim",
-			() => new T.TorusGeometry(0.478, 0.012, 6, 28),
-		);
-		instance(
-			rim,
-			brass,
-			x,
-			y + 0.806,
-			z,
-			[1, 1, 1],
-			new T.Euler(Math.PI / 2, 0, 0),
-		);
+		for (const [radius, dy] of [
+			[0.175, 0.036],
+			[0.049, 0.117],
+			[0.041, 0.315],
+		]) {
+			instance(cylinder, brass, x, y + dy, z, [radius, 0.012, radius]);
+		}
+		for (const s of [-1, 1]) {
+			const arm = shape(
+				"lamp-arm",
+				() =>
+					new T.TubeGeometry(
+						new T.CatmullRomCurve3([
+							new T.Vector3(0, 0.33, 0),
+							new T.Vector3(0.26, 0.34, 0),
+							new T.Vector3(0.348, 0.395, 0),
+							new T.Vector3(0.35, 0.53, 0),
+						]),
+						16,
+						0.014,
+						8,
+						false,
+					),
+			);
+			instance(
+				arm,
+				brass,
+				x,
+				y,
+				z,
+				[1, 1, 1],
+				new T.Euler(0, s < 0 ? Math.PI : 0, 0),
+			);
+			rod(
+				new T.Vector3(x + s * 0.298, y + 0.53, z),
+				new T.Vector3(x + s * 0.371, y + 0.53, z),
+				0.025,
+				bronze,
+			);
+			ball(x + s * 0.369, y + 0.53, z, 0.026);
+		}
+		// The lathe axis becomes the horizontal axle. The lamp is open underneath.
+		const axle = new T.Euler(0, 0, Math.PI / 2);
+		const arc = Math.PI * 1.1;
+		const start = -Math.PI * 0.05;
+		for (const inner of [false, true]) {
+			const shell = shape(inner ? "lamp-lining" : "lamp-enamel", () => {
+				const outline = [
+					[0, -0.312],
+					[0.092, -0.31],
+					[0.145, -0.299],
+					[0.174, -0.268],
+					[0.183, -0.216],
+					[0.184, 0.216],
+					[0.174, 0.268],
+					[0.145, 0.299],
+					[0.092, 0.31],
+					[0, 0.312],
+				];
+				const profile = outline.map(
+					([r, t]) =>
+						new T.Vector2(r * (inner ? 0.955 : 1), t * (inner ? 0.987 : 1)),
+				);
+				return new T.LatheGeometry(
+					inner ? profile.reverse() : profile,
+					mobile ? 18 : 32,
+					start,
+					arc,
+				);
+			});
+			instance(shell, inner ? ivory : enamel, x, y + 0.53, z, [1, 1, 1], axle);
+		}
+		for (const side of [-1, 1])
+			rod(
+				new T.Vector3(x - 0.265, y + 0.503, z + side * 0.174),
+				new T.Vector3(x + 0.265, y + 0.503, z + side * 0.174),
+				0.006,
+			);
 		instance(
 			sphere,
 			bulb,
 			x,
-			y + 0.89,
+			y + 0.543,
 			z,
-			[0.092, 0.045, 0.06],
+			[0.17, 0.056, 0.056],
 			undefined,
 			false,
 			false,
 		);
-		const p = fixturePoint(frame, x, y + 0.8, z);
+		rod(
+			new T.Vector3(x + 0.237, y + 0.535, z + 0.06),
+			new T.Vector3(x + 0.237, y + 0.29, z + 0.06),
+			0.003,
+			brass,
+			true,
+		);
+		ball(x + 0.237, y + 0.29, z + 0.06, 0.013);
+		const p = fixturePoint(frame, x, y + 0.49, z);
 		lampPoints.push(new T.Vector3(p.x, p.y, p.z));
 	}
-	for (const f of TABLES)
-		inFrame(f, () => {
-			desk(f.width, f.depth, 1.1);
-			for (const x of [-1.5, 0, 1.5]) lamp(x, 1.12, 0);
-			for (let i = 0; i < 3; i++) {
+	function closedBook(
+		x: number,
+		bottom: number,
+		z: number,
+		yaw: number,
+		colour: T.MeshStandardMaterial,
+	) {
+		const p = fixturePoint(frame, x, bottom, z);
+		inFrame(
+			{
+				x: p.x,
+				z: p.z,
+				base: p.y,
+				width: 0.39,
+				depth: 0.54,
+				yaw: (frame.yaw || 0) + yaw,
+			},
+			() => {
+				box(0, 0.039, 0, 0.367, 0.057, 0.515, paper, false);
+				for (const y of [0.006, 0.072]) box(0, y, 0, 0.39, 0.012, 0.54, colour);
+				box(-0.189, 0.039, 0, 0.022, 0.077, 0.54, colour);
+				for (const dz of [-0.205, 0.205])
+					box(-0.19, 0.039, dz, 0.024, 0.079, 0.012, brass, false);
+				for (const dz of [-0.216, 0.216])
+					box(0, 0.079, dz, 0.304, 0.002, 0.004, brass, false);
+				for (const dx of [-0.152, 0.152])
+					box(dx, 0.079, 0, 0.004, 0.002, 0.435, brass, false);
 				box(
-					1.6 + i * 0.035,
-					1.16 + i * 0.105,
-					0.53,
-					0.57,
-					0.105,
-					0.77,
-					bookColors[i],
-				);
-				box(
-					1.6 + i * 0.035,
-					1.162 + i * 0.105,
-					0.54,
-					0.565,
-					0.085,
-					0.74,
-					paper,
-				);
-			}
-			// Slightly crowned pages, seam and covers of an open book.
-			for (const s of [-1, 1]) {
-				box(
-					-0.7 + s * 0.19,
-					1.125,
-					0.64,
-					0.38,
-					0.018,
-					0.54,
-					bookColors[4],
+					0,
+					0.08,
+					0,
+					0.06,
+					0.002,
+					0.06,
+					brass,
 					false,
-					new T.Euler(0, 0, s * -0.025),
+					new T.Euler(0, 0.785, 0),
 				);
-				box(
-					-0.7 + s * 0.19,
-					1.145,
-					0.64,
-					0.37,
-					0.03,
-					0.52,
-					paper,
-					true,
-					new T.Euler(0, 0, s * -0.035),
-				);
-				for (let line = 0; line < 6; line++)
+			},
+		);
+	}
+	function openVolume(x: number, y: number, z: number) {
+		for (const s of [-1, 1]) {
+			box(
+				x + s * 0.158,
+				y + 0.006,
+				z,
+				0.316,
+				0.012,
+				0.432,
+				bookColors[1],
+				false,
+			);
+			box(x + s * 0.156, y + 0.024, z, 0.298, 0.027, 0.412, pageEdges, false);
+			const pages = shape("open-page", () => {
+				const g = new T.PlaneGeometry(0.303, 0.412, 18, 1);
+				const pos = g.getAttribute("position");
+				for (let i = 0; i < pos.count; i++) {
+					const t = pos.getX(i) / 0.303 + 0.5;
+					pos.setZ(
+						i,
+						0.016 * Math.sin(Math.PI * t) +
+							0.015 * (1 - Math.exp(-18 * t)) * (1 - t),
+					);
+				}
+				g.computeVertexNormals();
+				return g;
+			});
+			instance(
+				pages,
+				paper,
+				x + s * 0.155,
+				y + 0.038,
+				z,
+				[1, 1, 1],
+				new T.Euler(-Math.PI / 2, 0, s < 0 ? Math.PI : 0),
+			);
+			for (let line = 0; line < 14; line++) {
+				const length = line % 6 === 5 ? 0.135 : 0.214;
+				for (let i = 0; i < 5; i++) {
+					const dx = 0.047 + ((i + 0.5) * length) / 5;
+					const t = (dx - 0.0035) / 0.303;
+					const dy =
+						0.016 * Math.sin(Math.PI * t) +
+						0.015 * (1 - Math.exp(-18 * t)) * (1 - t);
 					box(
-						-0.7 + s * 0.19,
-						1.164,
-						0.46 + line * 0.053,
-						0.25,
-						0.002,
+						x + s * dx,
+						y + 0.04 + dy,
+						z - 0.148 + line * 0.022,
+						length / 5,
+						0.001,
 						0.003,
 						pageEdges,
 						false,
-						undefined,
+						new T.Euler(0, 0, s * (0.05 * Math.cos(Math.PI * t) - 0.05)),
 						true,
 					);
+				}
 			}
+		}
+		box(x, y + 0.036, z + 0.165, 0.018, 0.004, 0.178, bookColors[1], false);
+	}
+	for (const [index, f] of TABLES.entries())
+		inFrame(f, () => {
+			const top = 0.9;
+			desk(f.width, f.depth, top);
+			for (const x of [-1.5, 0, 1.5]) lamp(x, top + 0.002, 0);
+			for (const x of [-1.5, 0, 1.5])
+				for (const side of [-1, 1]) {
+					box(x, top + 0.006, side * 0.653, 1.2, 0.008, 0.83, leather, false);
+					for (const dz of [-0.38, 0.38])
+						box(
+							x,
+							top + 0.011,
+							side * 0.653 + dz,
+							1.12,
+							0.001,
+							0.005,
+							bronze,
+							false,
+						);
+					for (const dx of [-0.56, 0.56])
+						box(
+							x + dx,
+							top + 0.011,
+							side * 0.653,
+							0.005,
+							0.001,
+							0.76,
+							bronze,
+							false,
+						);
+				}
+			const stack = index ? 1.43 : -1.52;
+			for (let i = 0; i < 3; i++)
+				closedBook(
+					stack + i * 0.018,
+					top + 0.01 + i * 0.078,
+					0.67,
+					[0.09, -0.11, 0.035][i],
+					bookColors[2 + i],
+				);
+			openVolume(index ? 0 : 1.5, top + 0.01, 0.65);
+			closedBook(-0.1, top + 0.01, -0.63, 0.13, bookColors[1]);
 		});
 	for (const f of CHAIRS) {
 		const table = TABLES.reduce((a, b) =>
@@ -819,10 +1212,11 @@ export function createSolidLibraryModel(
 	for (const z of [0, 8.7])
 		inFrame({ x: -8.2, z, width: 0, depth: 0 }, () => {
 			box(0, 0.48, 0, 0.94, 0.13, 1.76);
-			box(0, 0.575, 0, 0.84, 0.11, 1.58, fabric);
-			box(-0.46, 0.85, 0, 0.08, 0.66, 1.76);
+			box(0, 0.575, -0.3, 0.84, 0.11, 1.08, fabric);
+			box(-0.46, 0.85, -0.3, 0.08, 0.66, 1.16);
 			for (const side of [-1, 1]) box(0, 0.25, side * 0.7, 0.72, 0.5, 0.09);
-			lamp(0, 0.64, 0.46);
+			box(0, 0.616, 0.58, 0.91, 0.15, 0.59, wood);
+			lamp(0, 0.691, 0.57);
 		});
 	// Curved leaf surfaces with real spatial volume; no crossed billboard leaves.
 	const leaf = shape("leaf", () => {
@@ -898,11 +1292,61 @@ export function createSolidLibraryModel(
 			}
 		});
 
+	// A matted triptych in the staff lounge uses three neighbouring crops of the forest.
+	const print = material({ color: 0xffecce, roughness: 1 });
+	print.map = horizon;
+	for (let i = -1; i <= 1; i++) {
+		const z = 28.67 + i * 0.95;
+		box(-9.53, UPPER + 2.03, z, 0.084, 1.22, 0.81, trim, false);
+		box(-9.48, UPPER + 2.03, z, 0.024, 1.13, 0.732, brass, false);
+		box(-9.46, UPPER + 2.03, z, 0.022, 1.1, 0.7, paper, false);
+		const picture = shape("forest-panel-" + i, () => {
+			const g = new T.PlaneGeometry(0.58, 0.968);
+			const uv = g.getAttribute("uv");
+			for (let j = 0; j < uv.count; j++)
+				uv.setXY(
+					j,
+					0.61 - i * 0.078 + uv.getX(j) * 0.064,
+					0.414 + uv.getY(j) * 0.212,
+				);
+			return g;
+		});
+		instance(
+			picture,
+			print,
+			-9.446,
+			UPPER + 2.03,
+			z,
+			[1, 1, 1],
+			new T.Euler(0, Math.PI / 2, 0),
+		);
+	}
 	for (const room of ROOMS)
 		inFrame(room, () => {
 			const door = room.doorX - room.x;
 			for (const z of [-0.82, 0.82]) box(door, 1.52, z, 0.24, 3.04, 0.15, trim);
 			box(door, 3.06, 0, 0.24, 0.15, 1.82, trim);
+			const ceiling = room.base ? 3.4 : 4.2;
+			box(
+				door,
+				(ceiling + 3.1) / 2,
+				0,
+				0.195,
+				ceiling - 3.1,
+				1.52,
+				plaster,
+				false,
+			);
+			for (const sign of [-1, 1]) {
+				box(door, 0.14, sign * 0.83, 0.305, 0.28, 0.195, wood);
+				box(door, 2.92, sign * 0.83, 0.305, 0.093, 0.195, brass, false);
+				rod(
+					new T.Vector3(door, 2.72, sign * 0.35),
+					new T.Vector3(door, 3.02, sign * 0.35),
+					0.009,
+					bronze,
+				);
+			}
 			box(door, 2.59, 0, 0.28, 0.31, 0.97, wood);
 			for (const z of [-0.39, 0.39])
 				ball(door - Math.sign(room.x) * 0.16, 2.59, z, 0.018);
@@ -1087,7 +1531,30 @@ export function createSolidLibraryModel(
 							0.58,
 							bookColors[i],
 						);
-			} else lamp(w * 0.22, h + 0.03, 0.06);
+			} else if (f.kind === "coffee") {
+				closedBook(-0.16, h + 0.002, 0, 0.15, bookColors[0]);
+				lathe(
+					"cup",
+					[
+						[0, 0],
+						[0.064, 0],
+						[0.082, 0.142],
+						[0.075, 0.142],
+						[0.06, 0.012],
+						[0, 0.012],
+					],
+					0.255,
+					h + 0.003,
+					0.08,
+					ivory,
+				);
+				instance(cylinder, trim, 0.255, h + 0.12, 0.08, [0.073, 0.005, 0.073]);
+				const handle = shape(
+					"cup-handle",
+					() => new T.TorusGeometry(0.044, 0.009, 6, 18),
+				);
+				instance(handle, ivory, 0.337, h + 0.08, 0.08, [1, 1, 1]);
+			} else lamp(w * 0.22, h + 0.002, 0.06);
 		});
 	for (const z of [27.4, 30.7]) {
 		box(9.47, 2.05, z, 0.12, 1.8, 1.92, trim);
@@ -1165,8 +1632,30 @@ export function createSolidLibraryModel(
 				alongX ? 0.11 : length,
 				wood,
 			);
-			for (let i = 0; i <= Math.ceil(length / 0.25); i++) {
-				const p = -length / 2 + (length * i) / Math.ceil(length / 0.25);
+			for (const y of [0.125, 0.855]) {
+				box(
+					0,
+					y,
+					0,
+					alongX ? length : 0.04,
+					0.042,
+					alongX ? 0.04 : length,
+					darkMetal,
+					false,
+				);
+			}
+			const sections = Math.ceil(length / 1.6);
+			for (let i = 0; i <= sections * 6; i++) {
+				const p = -length / 2 + (length * i) / (sections * 6);
+				const x = alongX ? p : 0;
+				const z = alongX ? 0 : p;
+				if (i % 6 === 0) {
+					box(x, 0.535, z, 0.103, 1.07, 0.103, wood, false);
+					for (const y of [0.13, 0.955])
+						box(x, y, z, 0.131, 0.081, 0.131, bronze, false);
+				} else {
+					instance(cylinder, brass, x, 0.49, z, [0.024, 0.088, 0.024]);
+				}
 				rod(
 					new T.Vector3(alongX ? p : 0, 0, alongX ? 0 : p),
 					new T.Vector3(alongX ? p : 0, 1.04, alongX ? 0 : p),
@@ -1175,6 +1664,78 @@ export function createSolidLibraryModel(
 				);
 			}
 		});
+	// Bracket-mounted opal bowls. Keep the light origin below the shade for shadows.
+	function pendant(
+		x: number,
+		y: number,
+		z: number,
+		ceiling: number,
+		scale: number,
+	) {
+		const crown = y + 0.52 * scale;
+		rod(
+			new T.Vector3(x, crown, z),
+			new T.Vector3(x, ceiling, z),
+			0.024,
+			bronze,
+		);
+		instance(cylinder, bronze, x, ceiling - 0.04, z, [0.22, 0.1, 0.22]);
+		instance(cylinder, brass, x, crown, z, [0.105, 0.075, 0.105]);
+		instance(
+			sphere,
+			bulb,
+			x,
+			y + 0.04 * scale,
+			z,
+			[0.42 * scale, 0.206 * scale, 0.42 * scale],
+			undefined,
+			false,
+			false,
+		);
+		instance(cylinder, bronze, x, y + 0.106 * scale, z, [
+			0.437 * scale,
+			0.068 * scale,
+			0.437 * scale,
+		]);
+		instance(cylinder, brass, x, y + 0.084 * scale, z, [
+			0.443 * scale,
+			0.018 * scale,
+			0.443 * scale,
+		]);
+		ball(x, y - 0.161 * scale, z, 0.055 * scale, bronze);
+		for (let i = 0; i < 4; i++) {
+			const angle = (i * Math.PI) / 2;
+			rod(
+				new T.Vector3(x, crown, z),
+				new T.Vector3(
+					x + 0.412 * scale * Math.cos(angle),
+					y + 0.13 * scale,
+					z + 0.412 * scale * Math.sin(angle),
+				),
+				0.012,
+				brass,
+			);
+		}
+	}
+	for (const z of [-8, -2.5, 3, 8.5]) {
+		pendant(0, z === 8.5 ? 6.72 : 5.12, z, 7.46, 1.22);
+		pendant(-4.3, 4.18, z, 7.46, 1.05);
+	}
+	for (const room of ROOMS)
+		pendant(
+			room.x,
+			(room.base || 0) + 2.99,
+			room.z,
+			room.base ? 7.8 : 4.2,
+			0.79,
+		);
+	for (const z of [17, 23, 29, 32]) {
+		pendant(0, 3.15, z, 4.24, 0.64);
+		pendant(0, 7.02, z, 7.8, 0.59);
+	}
+	box(0, 7.89, 37.45, 4.78, 0.18, 8, plaster, false);
+	pendant(0, 6.83, 37.5, 7.8, 0.73);
+	pendant(0, 6.98, 12.5, 8, 0.71);
 	for (const [key, b] of batches) {
 		const mesh = new T.InstancedMesh(b.geometry, b.material, b.matrices.length);
 		mesh.name = `solid-batch:${key}`;
@@ -1222,44 +1783,11 @@ export function createSolidLibraryModel(
 	}
 	const nightPositions = [
 		...lampPoints,
-		...ROOMS.map((r) => new T.Vector3(r.x, (r.base || 0) + 3.15, r.z)),
-		new T.Vector3(0, 6.8, 37.5),
-		new T.Vector3(0, 7, 12.5),
+		...ROOMS.map((r) => new T.Vector3(r.x, (r.base || 0) + 2.81, r.z)),
+		new T.Vector3(0, 6.65, 37.5),
+		new T.Vector3(0, 6.8, 12.5),
 	];
-	for (const point of nightPositions.slice(lampPoints.length)) {
-		inFrame({ x: point.x, z: point.z, width: 0, depth: 0 }, () => {
-			rod(
-				new T.Vector3(0, point.y, 0),
-				new T.Vector3(0, point.y + 0.18, 0),
-				0.015,
-			);
-			instance(
-				sphere,
-				bulb,
-				0,
-				point.y,
-				0,
-				[0.14, 0.075, 0.14],
-				undefined,
-				false,
-				false,
-			);
-		});
-	}
-	// These fixture batches were added after the main flush: explicitly flush only new instances.
-	for (const [key, b] of batches) {
-		const existing = root.children.find(
-			(o) => o.name === `solid-batch:${key}`,
-		) as T.InstancedMesh | undefined;
-		const already = existing?.count || 0;
-		if (already === b.matrices.length) continue;
-		const additional = b.matrices.slice(already),
-			mesh = new T.InstancedMesh(b.geometry, b.material, additional.length);
-		additional.forEach((m, i) => mesh.setMatrixAt(i, m));
-		mesh.castShadow = b.shadow;
-		mesh.receiveShadow = b.shadow;
-		root.add(mesh);
-	}
+
 	const nightLights = Array.from({ length: 2 }, () => {
 		const light = new T.SpotLight(0xffd69c, 32, 15, 1.15, 0.72, 2);
 		light.castShadow = true;
@@ -1283,10 +1811,10 @@ export function createSolidLibraryModel(
 		ambient.groundColor.set(next === "day" ? 0x75644c : 0x514337);
 		for (const fill of fills) fill.intensity = next === "day" ? 6 : 12;
 		for (const light of nightLights) light.visible = next === "night";
-		sky.color.set(next === "day" ? 0xb6cbd0 : 0x172539);
-		sky.emissive.copy(sky.color);
-		sky.emissiveIntensity = next === "day" ? 0.55 : 0.12;
-		for (const m of lampGlow) m.emissiveIntensity = next === "day" ? 0.65 : 1.7;
+		sky.emissive.set(next === "day" ? 0xfff8e8 : 0x425877);
+		sky.emissiveIntensity = next === "day" ? 1.65 : 0.34;
+		enamel.emissiveIntensity = next === "day" ? 0.45 : 1.35;
+		bulb.emissiveIntensity = next === "day" ? 1.05 : 2.45;
 	}
 	setLighting("day");
 	return {
@@ -1335,7 +1863,7 @@ export function createSolidLibraryModel(
 			indices.forEach((index, i) => {
 				nightLights[i].position.copy(nightPositions[index]);
 				nightLights[i].target.position.copy(nightPositions[index]).y -= 2;
-				nightLights[i].intensity = index < lampPoints.length ? 16 : 65;
+				nightLights[i].intensity = index < lampPoints.length ? 4.8 : 48;
 			});
 			return true;
 		},
@@ -1347,6 +1875,8 @@ export function createSolidLibraryModel(
 			});
 			for (const g of geometry) g.dispose();
 			for (const m of materials) m.dispose();
+			horizon?.dispose();
+			weave?.dispose();
 			textures.dispose();
 			root.clear();
 		},

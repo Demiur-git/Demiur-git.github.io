@@ -50,7 +50,7 @@
 .library3d-plaques { position:absolute; inset:0; pointer-events:none; }
 .library3d-plaques span { position:absolute; transform:translate(-50%,-50%); padding:3px 10px; white-space:nowrap; font-size:12px; color:#ddd; background:#000e; border:1px solid #666; letter-spacing:.12em; }
 .library3d-interaction { position:absolute; bottom:86px; left:50%; transform:translateX(-50%); max-width:calc(100vw - 36px); }
-.library3d-interaction a { border-color:#aaa!important; font-size:14px!important; }
+.library3d-interaction button { border-color:#aaa!important; font-size:14px!important; }
 .library3d-reminder { position:absolute; left:50%; top:24px; transform:translateX(-50%); width:min(350px,calc(100vw - 36px)); border:1px solid #777; background:#090909e8; padding:12px 16px; pointer-events:none; }
 .library3d-reminder span { display:block; font:500 14px var(--font-library-serif); color:#eee; }
 .library3d-reminder p { margin:5px 0 0; line-height:1.7; font-size:13px; }
@@ -67,7 +67,7 @@
 	.library3d-screen .library3d-run[aria-pressed="true"] { background:#333; border-color:#ddd; }
 	.library3d-desktop-key { display:none; }
 	.library3d-interaction { left:auto; right:18px; bottom:80px; width:calc(100vw - 168px); max-width:240px; transform:none; }
-	.library3d-interaction a { width:100%; }
+	.library3d-interaction button { width:100%; }
 }
 @media(max-width:600px) {
 	.library3d-title { left:12px; top:max(12px,env(safe-area-inset-top)); padding:9px 12px; max-width:55%; }

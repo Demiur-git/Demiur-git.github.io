@@ -205,14 +205,13 @@ export class Library3DScene extends EasterEggScene {
 		);
 		this.setupJoystick(signal);
 		this.setupRunning(signal);
-		for (const anchor of this.querySelectorAll<HTMLAnchorElement>(
+		for (const button of this.querySelectorAll<HTMLButtonElement>(
 			"[data-library-item]",
 		))
-			anchor.addEventListener(
+			button.addEventListener(
 				"click",
-				(event) => {
-					event.preventDefault();
-					if (anchor.dataset.libraryItem === this.target) this.showCard();
+				() => {
+					if (button.dataset.libraryItem === this.target) this.showCard();
 				},
 				{ signal },
 			);
@@ -790,10 +789,10 @@ export class Library3DScene extends EasterEggScene {
 			this.closeCard();
 			return;
 		}
-		const anchor = [
-			...this.querySelectorAll<HTMLAnchorElement>("[data-library-item]"),
-		].find((a) => a.dataset.libraryItem === id);
-		if (!anchor) return;
+		const path = this.querySelector<HTMLButtonElement>(
+			`[data-library-item="${id}"]`,
+		)?.dataset.libraryPath;
+		if (!path) return;
 		this.opening = true;
 		this.clearInput(false);
 		const feedback = this.querySelector<HTMLElement>(
@@ -807,10 +806,10 @@ export class Library3DScene extends EasterEggScene {
 			b.disabled = true;
 		try {
 			if (window.swup) {
-				await window.swup.navigate(anchor.href);
+				await window.swup.navigate(path);
 				if (this.active && this.cardTarget === id)
 					throw new Error("navigation cancelled");
-			} else location.assign(anchor.href);
+			} else location.assign(path);
 		} catch {
 			if (this.active && this.cardTarget === id) {
 				this.opening = false;
@@ -841,10 +840,10 @@ export class Library3DScene extends EasterEggScene {
 			nearbyLibraryTarget(this.visitor, this.enabledTargets)?.id || null;
 		this.querySelector<HTMLElement>("[data-library-interaction]")!.hidden =
 			!this.target || this.opening || !!this.cardTarget;
-		for (const anchor of this.querySelectorAll<HTMLElement>(
+		for (const button of this.querySelectorAll<HTMLElement>(
 			"[data-library-item]",
 		))
-			anchor.hidden = anchor.dataset.libraryItem !== this.target;
+			button.hidden = button.dataset.libraryItem !== this.target;
 		for (const room of ROOMS) {
 			const marker = this.querySelector<HTMLElement>(
 				`[data-library-room="${room.id}"]`,

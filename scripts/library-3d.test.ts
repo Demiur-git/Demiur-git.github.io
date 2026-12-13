@@ -364,6 +364,15 @@ test("hidden integration, lazy renderer and disposal remain explicit", () => {
 	assert.match(read("src/pages/library-3d.astro"), /background:#000/);
 });
 
+test("object prompts open a dialog without exposing a link to page navigation", () => {
+	const template = readFileSync(
+		new URL("../src/components/features/Library3DScene.astro", import.meta.url),
+		"utf8",
+	);
+	assert.match(template, /<button\b[^>]*data-library-item=[^>]*aria-haspopup="dialog"/);
+	assert.doesNotMatch(template, /<a\b[^>]*data-library-item/);
+});
+
 test("home visit window is an accessible static SVG link without a renderer or new island", () => {
 	const read = (path: string) =>
 		readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
